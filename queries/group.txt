@@ -1,0 +1,8 @@
+# Sample for the group phase (4985 rows).
+columns ../data/sample.c0.data ../data/sample.c1.data ../data/sample.c2.data ../data/sample.c3.data ../data/sample.c4.data
+#     filter group sum x y
+query 3 1 4 80 0   # SELECT c1, SUM(c4) FROM t WHERE c3 > 80 GROUP BY c1 HAVING SUM(c4) > 0  -> 9 rows
+query 3 2 1 89 0   # SELECT c2, SUM(c1) FROM t WHERE c3 > 89 GROUP BY c2 HAVING SUM(c1) > 0  -> 5 rows
+query 4 1 1 2012 0   # SELECT c1, SUM(c1) FROM t WHERE c4 > 2012 GROUP BY c1 HAVING SUM(c1) > 0  -> 8 rows
+query 4 1 0 2012 0   # SELECT c1, SUM(c0) FROM t WHERE c4 > 2012 GROUP BY c1 HAVING SUM(c0) > 0  -> 8 rows
+query 0 2 1 21147 0   # SELECT c2, SUM(c1) FROM t WHERE c0 > 21147 GROUP BY c2 HAVING SUM(c1) > 0  -> 69 rows

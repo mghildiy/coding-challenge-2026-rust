@@ -1,0 +1,11 @@
+[package]
+name = "cardinality-estimation"
+version = "0.1.0"
+edition = "2024"
+
+# No dependencies: submissions are compiled with std only.
+[dependencies]
+
+[[bin]]
+name = "run"
+path = "src/main.rs"

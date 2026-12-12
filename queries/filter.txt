@@ -1,0 +1,8 @@
+# Sample for the filter phase (4985 rows).
+columns ../data/sample.c4.data ../data/sample.c0.data ../data/sample.row_id.data ../data/sample.c3.data ../data/sample.one.data
+#     filter group sum x y
+query 3 2 4 85 0   # SELECT row_id, SUM(one) FROM t WHERE c3 > 85 GROUP BY row_id HAVING SUM(one) > 0  -> 107 rows
+query 3 2 3 86 0   # SELECT row_id, SUM(c3) FROM t WHERE c3 > 86 GROUP BY row_id HAVING SUM(c3) > 0  -> 56 rows
+query 0 2 4 2002 0   # SELECT row_id, SUM(one) FROM t WHERE c4 > 2002 GROUP BY row_id HAVING SUM(one) > 0  -> 2572 rows
+query 0 2 1 2011 0   # SELECT row_id, SUM(c0) FROM t WHERE c4 > 2011 GROUP BY row_id HAVING SUM(c0) > 0  -> 366 rows
+query 1 2 4 688737 0   # SELECT row_id, SUM(one) FROM t WHERE c0 > 688737 GROUP BY row_id HAVING SUM(one) > 0  -> 1 rows

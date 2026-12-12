@@ -1,0 +1,8 @@
+# Sample for the having phase (4985 rows).
+columns ../data/sample.c0.data ../data/sample.c1.data ../data/sample.c2.data ../data/sample.c3.data ../data/sample.c4.data
+#     filter group sum x y
+query 0 2 4 10 1987   # SELECT c2, SUM(c4) FROM t WHERE c0 > 10 GROUP BY c2 HAVING SUM(c4) > 1987  -> 706 rows
+query 3 2 0 55 1495   # SELECT c2, SUM(c0) FROM t WHERE c3 > 55 GROUP BY c2 HAVING SUM(c0) > 1495  -> 181 rows
+query 3 1 4 67 59487   # SELECT c1, SUM(c4) FROM t WHERE c3 > 67 GROUP BY c1 HAVING SUM(c4) > 59487  -> 9 rows
+query 3 1 0 87 2712   # SELECT c1, SUM(c0) FROM t WHERE c3 > 87 GROUP BY c1 HAVING SUM(c0) > 2712  -> 4 rows
+query 4 2 4 2006 6028   # SELECT c2, SUM(c4) FROM t WHERE c4 > 2006 GROUP BY c2 HAVING SUM(c4) > 6028  -> 85 rows

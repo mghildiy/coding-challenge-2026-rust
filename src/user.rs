@@ -35,13 +35,13 @@ use std::collections::{HashMap, HashSet};
 use crate::query::Query;
 use crate::table::{Table, NUM_COLUMNS};
 
-const MAX_FILTER_POINTS: usize = 80;
+const MAX_FILTER_CHECKPOINTS: usize = 80;
 const FILTER_POINT_BYTES: usize = 8;
-const FILTER_BLOCK_BYTES: usize = 4 + MAX_FILTER_POINTS * FILTER_POINT_BYTES;
+const FILTER_BLOCK_BYTES: usize = 4 + MAX_FILTER_CHECKPOINTS * FILTER_POINT_BYTES;
 const HEADER_BYTES: usize = 4 + NUM_COLUMNS * 4;
 const FILTER_SECTION_START: usize = HEADER_BYTES;
 const GROUP_SECTION_START: usize = FILTER_SECTION_START + NUM_COLUMNS * FILTER_BLOCK_BYTES;
-const GROUP_TABLE_BYTES: usize = MAX_FILTER_POINTS * 4;
+const GROUP_TABLE_BYTES: usize = MAX_FILTER_CHECKPOINTS * 4;
 const SUM_SECTION_START: usize = GROUP_SECTION_START + NUM_COLUMNS * NUM_COLUMNS * GROUP_TABLE_BYTES;
 const MAX_SUM_POINTS: usize = 16;
 const SUM_POINT_BYTES: usize = 12;
@@ -100,7 +100,7 @@ fn num_distinct_vals(sorted_values: &[u32]) -> usize {
 
 fn choose_filter_checkpoints_old(sorted_values: &[u32]) -> Vec<(u32, u32)> {
     let num_rows = sorted_values.len();
-    let wanted = MAX_FILTER_POINTS.min(num_rows);
+    let wanted = MAX_FILTER_CHECKPOINTS.min(num_rows);
     let mut points: Vec<(u32, u32)> = Vec::new();
 
     for i in 0..wanted {
@@ -127,7 +127,7 @@ fn choose_filter_checkpoints(sorted_values: &[u32]) -> Vec<(u32, u32)> {
 
     let mut rows_above_target = 0usize;
 
-    while points.len() < MAX_FILTER_POINTS - 1 {
+    while points.len() < MAX_FILTER_CHECKPOINTS - 1 {
 
         let rank = num_rows - 1 - rows_above_target.min(num_rows - 1);
         let value = sorted_values[rank];
@@ -306,6 +306,19 @@ fn filter_stats(statistics: &[u8], filter_column: usize, group_column: usize, x:
     bounds
 }
 
+fn min_groups_with_total_above(statistics: &[u8], group_column: usize, sum_column: usize, threshold: u64) -> u64 {
+    let table_start = sum_table_offset(group_column, sum_column);
+    let num_points = read_u32(statistics, table_start) as usize;
+    for i in 0..num_points {
+        let point_threshold = read_u64(statistics, table_start + 4 + i * SUM_POINT_BYTES);
+        let groups_above = read_u32(statistics, table_start + 12 + i * SUM_POINT_BYTES) as u64;
+        if point_threshold >= threshold {
+            return groups_above;
+        }
+    }
+    0 // threshold is above every stored total: we can't promise any group
+}
+
 fn max_groups_with_sum_above(statistics: &[u8], group_column: usize, sum_column: usize, y: u64) -> u64 {
     let table_start = sum_table_offset(group_column, sum_column);
     let num_points = read_u32(statistics, table_start) as usize;
@@ -349,6 +362,21 @@ pub fn estimate(statistics: &[u8], query: &Query) -> (u64, u64) {
     } else {
         0
     };
+
+    // Groups that are guaranteed to pass HAVING even after the filter removes rows.
+    let sum_num_points = read_u32(statistics, sum_block_start) as usize;
+    let guaranteed = if sum_num_points > 0 {
+        // the last checkpoint of the sum column's filter block is its maximum value
+        let max_sum_value = read_u32(statistics, filter_point_offset(sum_block_start, sum_num_points - 1)) as u64;
+        let total_rows = read_u32(statistics, ROW_COUNT_OFFSET) as u64;
+        let rows_removed_at_most = total_rows - bounds.rows_min;
+        let removed_sum_at_most = rows_removed_at_most.saturating_mul(max_sum_value);
+        let safe_threshold = query.having_constant.saturating_add(removed_sum_at_most);
+        min_groups_with_total_above(statistics, group_column, sum_column, safe_threshold)
+    } else {
+        0
+    };
+    let lower = lower.max(guaranteed);
 
     (lower.min(upper), upper)
 }
